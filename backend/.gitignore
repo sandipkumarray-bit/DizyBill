@@ -1,0 +1,20 @@
+# Build
+bin/
+obj/
+out/
+*.user
+*.suo
+*.pdb
+logs/
+
+# Rider / VS
+.vs/
+.idea/
+
+# Files
+**/wwwroot/uploads/*
+!**/wwwroot/uploads/.gitkeep
+
+# Local dev
+appsettings.*.local.json
+*.local.json
