@@ -30,6 +30,7 @@ const FindShopkeepersPage     = lazy(() => import('./pages/supplier/FindShopkeep
 const SendInvoicePage         = lazy(() => import('./pages/supplier/SendInvoicePage.jsx'));
 const SentInvoicesPage        = lazy(() => import('./pages/supplier/SentInvoicesPage.jsx'));
 const IncomingLockRequestsPage = lazy(() => import('./pages/supplier/IncomingLockRequestsPage.jsx'));
+const GstReportPage           = lazy(() => import('./pages/reports/GstReportPage.jsx'));
 
 function PrivateRoute({ children }) {
   const { isAuthenticated } = useAuth();
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="/sales/new" element={<RoleRoute roles={[USER_ROLE.SHOPKEEPER]}><SaleFormPage /></RoleRoute>} />
           <Route path="/predictions" element={<RoleRoute roles={[USER_ROLE.SHOPKEEPER]}><PredictionsPage /></RoleRoute>} />
           <Route path="/locks" element={<RoleRoute roles={[USER_ROLE.SHOPKEEPER]}><LedgerLocksPage /></RoleRoute>} />
+          <Route path="/reports/gst" element={<RoleRoute roles={[USER_ROLE.SHOPKEEPER]}><GstReportPage /></RoleRoute>} />
 
           {/* Supplier-only routes */}
           <Route path="/supplier" element={<RoleRoute roles={[USER_ROLE.SUPPLIER]}><SupplierHomePage /></RoleRoute>} />

@@ -13,6 +13,7 @@ import {
   Send,
   Link2,
   Store,
+  FileBarChart,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -25,6 +26,7 @@ const SHOPKEEPER_NAV = [
   { to: '/inventory', label: 'Inventory', icon: Package },
   { to: '/sales', label: 'Sales', icon: ShoppingCart },
   { to: '/predictions', label: 'Predictions', icon: TrendingUp },
+  { to: '/reports/gst', label: 'GST Report', icon: FileBarChart },
   { to: '/locks', label: 'Ledger Locks', icon: Lock },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];

@@ -116,36 +116,102 @@ export default function BillFormPage() {
     if (!file) return;
     setOcrBusy(true);
     try {
-      // 1) Upload to server
+      // 1) Upload to server (for the image-attached-to-bill feature)
       const { url } = await billsApi.uploadImage(file);
       updateForm({ imageUrl: url, isScanned: true });
-      toast.success('Image uploaded. Running OCR…');
 
-      // 2) Lazy-load tesseract on demand
-      const { default: Tesseract } = await import('tesseract.js');
-      const objectUrl = URL.createObjectURL(file);
-      const { data } = await Tesseract.recognize(objectUrl, 'eng');
-      URL.revokeObjectURL(objectUrl);
-      const text = data?.text || '';
-      const parsed = extractTotalAndDate(text);
-      if (parsed.total) {
-        // Replace items with a single line containing the total
-        setForm((prev) => ({
-          ...prev,
-          items: [{ productName: 'Scanned items (edit)', unit: '', quantity: 1, unitPrice: parsed.total }],
-          taxAmount: 0,
-          discountAmount: 0,
-        }));
+      // 2) Decide engine: server-side Vision LLM (handwriting-capable) if available,
+      //    otherwise local Tesseract with preprocessing.
+      let parsed = null;
+      let engineLabel = 'tesseract';
+      try {
+        const { ocrApi } = await import('../../api/ocr.js');
+        const caps = await ocrApi.capabilities().catch(() => null);
+
+        if (caps?.visionAvailable) {
+          toast.success('Reading bill with vision AI…');
+          const result = await ocrApi.extract(file);
+          engineLabel = result?.engine || 'vision';
+          parsed = {
+            supplierName: result?.supplierName || null,
+            billNumber:   result?.billNumber   || null,
+            billDate:     result?.billDate     || null,
+            dueDate:      result?.dueDate      || null,
+            gstNumber:    result?.gstNumber    || null,
+            total:        result?.totalAmount  ?? null,
+            tax:          result?.taxAmount    ?? null,
+            discount:     result?.discountAmount ?? null,
+            items:        result?.items        || [],
+          };
+        }
+      } catch {
+        // fall through to local Tesseract
+        parsed = null;
       }
-      if (parsed.date) {
-        updateForm({ billDate: parsed.date });
+
+      if (!parsed) {
+        toast.success('Image uploaded. Running local OCR…');
+        const { preprocessForOcr } = await import('../../utils/imagePreprocess.js');
+        const processedBlob = await preprocessForOcr(file).catch(() => file);
+        const { default: Tesseract } = await import('tesseract.js');
+        const objectUrl = URL.createObjectURL(processedBlob);
+        const { data } = await Tesseract.recognize(objectUrl, 'eng');
+        URL.revokeObjectURL(objectUrl);
+        const { parseBillText } = await import('../../utils/ocrParse.js');
+        parsed = parseBillText(data?.text || '');
       }
-      toast.success(parsed.total ? 'OCR done — values pre-filled. Please verify.' : 'OCR done — could not detect total, fill manually.');
+
+      // 3) Map parsed fields onto the form (only fill blanks unless engine is vision)
+      applyParsedToForm(parsed, engineLabel === 'claude-vision' || engineLabel === 'vision');
+
+      const lineCount = parsed.items?.length || 0;
+      if (parsed.total || lineCount) {
+        toast.success(
+          `OCR done (${engineLabel})${lineCount ? ` — ${lineCount} item${lineCount > 1 ? 's' : ''} detected` : ''}. Please verify.`,
+        );
+      } else {
+        toast('OCR finished but no fields detected — please fill manually.', { icon: 'ℹ️' });
+      }
     } catch (err) {
       toast.error(apiErrorMessage(err, 'OCR/upload failed'));
     } finally {
       setOcrBusy(false);
     }
+  }
+
+  function applyParsedToForm(parsed, isVision) {
+    setForm((prev) => {
+      const next = { ...prev };
+
+      // Match supplier by case-insensitive name contains
+      if (parsed.supplierName && !prev.supplierId) {
+        const term = parsed.supplierName.toLowerCase();
+        const match = suppliers.find((s) =>
+          s.name.toLowerCase() === term || s.name.toLowerCase().includes(term) || term.includes(s.name.toLowerCase()),
+        );
+        if (match) next.supplierId = match.id;
+      }
+
+      if (parsed.billNumber && (!prev.billNumber || isVision)) next.billNumber = parsed.billNumber;
+      if (parsed.billDate   && (!prev.billDate   || isVision)) next.billDate   = parsed.billDate;
+      if (parsed.dueDate    && (!prev.dueDate    || isVision)) next.dueDate    = parsed.dueDate;
+      if (parsed.tax        != null) next.taxAmount      = parsed.tax;
+      if (parsed.discount   != null) next.discountAmount = parsed.discount;
+
+      // Items: prefer real line items if we got them; otherwise fall back to single
+      // "Scanned items" row populated with the grand total.
+      if (parsed.items && parsed.items.length) {
+        next.items = parsed.items.map((it) => ({
+          productName: it.productName,
+          unit: it.unit || '',
+          quantity: Number(it.quantity) || 1,
+          unitPrice: Number(it.unitPrice) || 0,
+        }));
+      } else if (parsed.total) {
+        next.items = [{ productName: 'Scanned items (edit)', unit: '', quantity: 1, unitPrice: Number(parsed.total) }];
+      }
+      return next;
+    });
   }
 
   function removeImage() {

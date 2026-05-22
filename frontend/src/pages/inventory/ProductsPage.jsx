@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Search, Package, AlertTriangle } from 'lucide-react';
+import { Plus, Search, Package, AlertTriangle, Download } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import { FullPageSpinner } from '../../components/ui/Spinner.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
@@ -47,6 +47,27 @@ export default function ProductsPage() {
 
   const lowCount = items.filter((p) => p.isLowStock).length;
 
+  async function handleExportCsv() {
+    if (!filtered.length) { toast('Nothing to export.', { icon: 'ℹ️' }); return; }
+    const { downloadCsv } = await import('../../utils/csv.js');
+    downloadCsv(
+      filtered,
+      [
+        { key: 'name',              header: 'Name' },
+        { key: 'sku',               header: 'SKU' },
+        { key: 'category',          header: 'Category' },
+        { key: 'unit',              header: 'Unit' },
+        { key: 'stockQuantity',     header: 'Stock' },
+        { key: 'reorderLevel',      header: 'Reorder level' },
+        { key: 'lastPurchasePrice', header: 'Last purchase price' },
+        { key: 'sellingPrice',      header: 'Selling price' },
+        { key: 'isLowStock',        header: 'Low stock', format: (v) => v ? 'YES' : '' },
+      ],
+      `products-${new Date().toISOString().slice(0, 10)}`,
+    );
+    toast.success(`Exported ${filtered.length} products.`);
+  }
+
   async function handleDelete(id) {
     if (!window.confirm('Delete this product?')) return;
     try {
@@ -77,9 +98,14 @@ export default function ProductsPage() {
         title="Inventory"
         subtitle="Track stock, reorder levels and selling prices."
         actions={
-          <button className="btn-primary" onClick={() => { setEditing(null); setShowForm(true); }}>
-            <Plus size={16} /> Add product
-          </button>
+          <>
+            <button type="button" className="btn-secondary" onClick={handleExportCsv}>
+              <Download size={16} /> Export CSV
+            </button>
+            <button className="btn-primary" onClick={() => { setEditing(null); setShowForm(true); }}>
+              <Plus size={16} /> Add product
+            </button>
+          </>
         }
       />
 

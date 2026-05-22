@@ -178,38 +178,33 @@ python seed_demo_data.py
 
 ## 7. Remaining work — pick up here
 
-### Immediate (the interrupted task)
+### ✅ Recently completed (Phase 2 — OCR + reports + sharing)
 
-**Goal**: Improve OCR accuracy on photographed paper bills without any cloud API.
+| # | Item | Where |
+|---|---|---|
+| 29 | OCR canvas preprocessing (Otsu) | `frontend/src/utils/imagePreprocess.js` |
+| 30 | Vision-LLM OCR (Claude) with Tesseract fallback | `backend/.../ClaudeVisionOcrService.cs`, `OcrController.cs`, `frontend/src/api/ocr.js` |
+| 31 | Smarter local OCR parser — supplier/billNo/lineItems | `frontend/src/utils/ocrParse.js` |
+| 32 | PDF invoice generation (jspdf + autotable) | `frontend/src/utils/billPdf.js` → button on BillDetailPage |
+| 33 | WhatsApp share button on bills | BillDetailPage `handleShareWhatsApp` |
+| 34 | CSV export (bills + products) | `frontend/src/utils/csv.js` → BillsPage + ProductsPage |
+| 35 | GST monthly report + per-supplier breakdown | `ReportsService.cs`, `ReportsController.cs`, `GstReportPage.jsx`, route `/reports/gst` |
 
-**File to create**: `frontend/src/utils/imagePreprocess.js`
-
-**Pipeline to implement**:
-1. Load `File` → `<img>` → `<canvas>`
-2. Upscale if smallest dimension < 1000 px (Tesseract loves DPI)
-3. Convert to grayscale (`0.299*R + 0.587*G + 0.114*B`)
-4. Compute Otsu threshold (between-class variance maximization on the 256-bin histogram)
-5. Apply threshold → pure black/white
-6. Return a `Blob` (PNG) — pass that to `Tesseract.recognize(...)`
-
-**File to edit**: `frontend/src/pages/bills/BillFormPage.jsx`, function `handleImage` (line ~113).
-
-Change:
-```js
-const objectUrl = URL.createObjectURL(file);
-const { data } = await Tesseract.recognize(objectUrl, 'eng');
-URL.revokeObjectURL(objectUrl);
+To enable handwritten-bill OCR via Claude Vision, set in `appsettings.json`:
+```json
+"VisionOcr": { "Provider": "Claude", "ApiKey": "sk-ant-…", "Model": "claude-sonnet-4-5" }
 ```
-to:
-```js
-const { preprocessForOcr } = await import('../../utils/imagePreprocess.js');
-const processedBlob = await preprocessForOcr(file);
-const objectUrl = URL.createObjectURL(processedBlob);
-const { data } = await Tesseract.recognize(objectUrl, 'eng');
-URL.revokeObjectURL(objectUrl);
-```
+With an empty key the system silently falls back to Tesseract+Otsu preprocessing.
 
-Mark task #29 completed when done.
+### Still not built (would need external accounts / large effort)
+
+- Real Razorpay/Stripe payment gateway (needs merchant account)
+- Real SMTP/Twilio for email/SMS notifications (needs keys)
+- Cloud image storage (S3/Azure Blob)
+- Bank reconciliation (needs Setu/Plaid aggregator)
+- Forgot-password flow (UI is straightforward; needs email sender first)
+- Multi-language UI (separate translation pass)
+- Image deskew via Hough transform (would marginally help Tesseract on rotated photos)
 
 ### Optional follow-ups (not asked yet, but obvious)
 

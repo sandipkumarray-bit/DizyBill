@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IDigitalInvoiceService, DigitalInvoiceService>();
         services.AddScoped<ISupplierDashboardService, SupplierDashboardService>();
         services.AddScoped<IPredictionService, PredictionService>();
+        services.AddScoped<IReportsService, ReportsService>();
 
         return services;
     }

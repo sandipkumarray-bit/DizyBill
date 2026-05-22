@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Plus, Search, Receipt, Filter, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Plus, Search, Receipt, Filter, ChevronLeft, ChevronRight, X, Download } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import { FullPageSpinner, InlineSpinner } from '../../components/ui/Spinner.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
@@ -63,6 +63,40 @@ export default function BillsPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  async function handleExportCsv() {
+    try {
+      // Fetch every row that matches current filters — not just the current page
+      const params = { page: 1, pageSize: 5000 };
+      if (search.trim()) params.search = search.trim();
+      if (supplierId) params.supplierId = supplierId;
+      if (status !== '') params.status = status;
+      if (from) params.from = from;
+      if (to) params.to = to;
+      const data = await billsApi.list(params);
+      const rows = data?.items || [];
+      if (!rows.length) { toast('No bills to export.', { icon: 'ℹ️' }); return; }
+
+      const { downloadCsv } = await import('../../utils/csv.js');
+      downloadCsv(
+        rows,
+        [
+          { key: 'billNumber',    header: 'Bill #' },
+          { key: 'supplierName',  header: 'Supplier' },
+          { key: 'billDate',      header: 'Bill date',  format: (v) => v ? new Date(v).toISOString().slice(0, 10) : '' },
+          { key: 'dueDate',       header: 'Due date',   format: (v) => v ? new Date(v).toISOString().slice(0, 10) : '' },
+          { key: 'totalAmount',   header: 'Total' },
+          { key: 'amountPaid',    header: 'Paid' },
+          { key: 'amountDue',     header: 'Balance' },
+          { key: 'paymentStatus', header: 'Status',     format: (v) => PAYMENT_STATUS_LABEL[v] ?? '' },
+        ],
+        `bills-${new Date().toISOString().slice(0, 10)}`,
+      );
+      toast.success(`Exported ${rows.length} bills.`);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'CSV export failed'));
+    }
+  }
+
   function clearFilters() {
     setSearch('');
     setSupplierId('');
@@ -82,9 +116,14 @@ export default function BillsPage() {
         title="Bills"
         subtitle="All supplier invoices in one place."
         actions={
-          <Link to="/bills/new" className="btn-primary">
-            <Plus size={16} /> Add bill
-          </Link>
+          <>
+            <button type="button" className="btn-secondary" onClick={handleExportCsv}>
+              <Download size={16} /> Export CSV
+            </button>
+            <Link to="/bills/new" className="btn-primary">
+              <Plus size={16} /> Add bill
+            </Link>
+          </>
         }
       />
 

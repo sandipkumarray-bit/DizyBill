@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import {
   ArrowLeft, Edit3, Trash2, Plus, ShieldCheck, RefreshCcw,
   Receipt, FileText, Calendar, CheckCircle2, XCircle, AlertCircle, Clock,
-  CreditCard, Lock,
+  CreditCard, Lock, Download, Share2,
 } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import { FullPageSpinner, InlineSpinner } from '../../components/ui/Spinner.jsx';
@@ -83,6 +83,35 @@ export default function BillDetailPage() {
     }
   }
 
+  async function handleDownloadPdf() {
+    if (!bill) return;
+    try {
+      const { generateBillPdf } = await import('../../utils/billPdf.js');
+      await generateBillPdf(bill);
+      toast.success('PDF downloaded.');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Failed to generate PDF'));
+    }
+  }
+
+  function handleShareWhatsApp() {
+    if (!bill) return;
+    const balance = Math.max(0, Number(bill.totalAmount || 0) - Number(bill.amountPaid || 0));
+    const lines = [
+      `*Invoice ${bill.billNumber || ''}*`.trim(),
+      `Supplier: ${bill.supplierName || '—'}`,
+      `Date: ${formatDate(bill.billDate)}`,
+      bill.dueDate ? `Due: ${formatDate(bill.dueDate)}` : null,
+      `Total: ${formatCurrency(bill.totalAmount)}`,
+      `Paid: ${formatCurrency(bill.amountPaid)}`,
+      balance > 0 ? `Balance: ${formatCurrency(balance)}` : '_Fully paid_ ✅',
+      '',
+      '— sent via DigiBill',
+    ].filter(Boolean).join('\n');
+    const url = `https://wa.me/?text=${encodeURIComponent(lines)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
   async function handleResendOtp(paymentId) {
     try {
       const data = await paymentsApi.resendOtp(paymentId);
@@ -133,6 +162,12 @@ export default function BillDetailPage() {
         actions={
           <>
             <Link to="/bills" className="btn-secondary"><ArrowLeft size={16} /> Back</Link>
+            <button className="btn-secondary" onClick={handleDownloadPdf}>
+              <Download size={16} /> PDF
+            </button>
+            <button className="btn-secondary" onClick={handleShareWhatsApp}>
+              <Share2 size={16} /> WhatsApp
+            </button>
             <Link to={`/bills/${id}/edit`} className="btn-secondary"><Edit3 size={16} /> Edit</Link>
             <button className="btn-danger" onClick={() => setConfirmDelete(true)}>
               <Trash2 size={16} /> Delete

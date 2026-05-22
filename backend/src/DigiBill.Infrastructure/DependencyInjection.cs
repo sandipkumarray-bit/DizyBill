@@ -34,6 +34,9 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(60);
         });
 
+        services.Configure<VisionOcrSettings>(configuration.GetSection("VisionOcr"));
+        services.AddHttpClient<IVisionOcrService, ClaudeVisionOcrService>();
+
         return services;
     }
 }
